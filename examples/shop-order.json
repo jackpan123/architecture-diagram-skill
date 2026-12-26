@@ -1,0 +1,29 @@
+{
+  "title": "From visiting the shop to the receipt",
+  "note": "Products are read through a cache. Payment is confirmed later by Stripe.",
+  "rows": [
+    { "name": "Visitor", "parts": [{ "id": "visitor", "name": "Browser", "kind": "person" }] },
+    { "name": "Entrance", "parts": [{ "id": "lb", "name": "Load balancer" }] },
+    { "name": "Our shop", "parts": [
+      { "id": "web", "name": "Web servers", "does": "two of them", "kind": "app" },
+      { "id": "hook", "name": "Webhook", "kind": "service" },
+      { "id": "worker", "name": "Worker", "kind": "service" }
+    ] },
+    { "name": "Data and others", "parts": [
+      { "id": "redis", "name": "Redis", "does": "product cache", "kind": "store" },
+      { "id": "pg", "name": "Postgres", "does": "products", "kind": "store" },
+      { "id": "stripe", "name": "Stripe", "does": "payments", "kind": "outside" },
+      { "id": "mail", "name": "Email service", "kind": "outside" }
+    ] }
+  ],
+  "steps": [
+    { "from": "visitor", "to": "lb", "text": "Opens the shop" },
+    { "from": "lb", "to": "web", "text": "Passes the request on" },
+    { "from": "web", "to": "redis", "text": "Looks for products in the cache" },
+    { "from": "web", "to": "pg", "text": "Reads them if not cached" },
+    { "from": "web", "to": "stripe", "text": "Sends the order for payment" },
+    { "from": "stripe", "to": "hook", "text": "Says the money is there", "later": true },
+    { "from": "hook", "to": "worker", "text": "Hands over the paid order", "later": true },
+    { "from": "worker", "to": "mail", "text": "Sends the receipt" }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "title": "From a photo to the name of the animal",
+  "note": "The API answers with a number right away. A worker names the animal while the phone keeps asking.",
+  "rows": [
+    { "name": "Phone", "parts": [{ "id": "phone", "name": "Phone page", "kind": "person" }] },
+    { "name": "Web server", "parts": [{ "id": "api", "name": "API", "does": "Express", "kind": "app" }] },
+    { "name": "Storage and queue", "parts": [
+      { "id": "s3", "name": "Photo storage", "does": "S3 bucket", "kind": "store" },
+      { "id": "queue", "name": "Job queue", "does": "BullMQ on Redis", "kind": "queue" },
+      { "id": "db", "name": "Finds table", "does": "Postgres", "kind": "store" }
+    ] },
+    { "name": "Background", "parts": [{ "id": "worker", "name": "Worker", "does": "up to 4 jobs at once", "kind": "service" }] },
+    { "name": "Outside", "parts": [{ "id": "species", "name": "Species service", "does": "runs the species model", "kind": "outside" }] }
+  ],
+  "steps": [
+    { "from": "phone", "to": "api", "text": "Sends the photo" },
+    { "from": "api", "to": "s3", "text": "Stores the photo" },
+    { "from": "api", "to": "db", "text": "Creates a find marked 'waiting'" },
+    { "from": "api", "to": "queue", "text": "Adds a naming job" },
+    { "from": "api", "to": "phone", "text": "Returns the find's number", "later": true },
+    { "from": "queue", "to": "worker", "text": "Hands the job to the worker", "later": true },
+    { "from": "worker", "to": "s3", "text": "Fetches the photo" },
+    { "from": "worker", "to": "species", "text": "Sends the photo to be identified" },
+    { "from": "species", "to": "worker", "text": "Returns species and score", "later": true },
+    { "from": "worker", "to": "db", "text": "Saves name and score, marks it 'named'" },
+    { "from": "phone", "to": "api", "text": "Asks by number every 2 s; API reads the find" },
+    { "from": "api", "to": "phone", "text": "Answers with state, name and score", "later": true }
+  ]
+}
